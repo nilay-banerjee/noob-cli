@@ -214,12 +214,12 @@ func checkDotfileLinks() checkResult {
 	var broken []string
 	linked := 0
 	for _, m := range dotfiles.Mappings {
-		if _, err := os.Stat(filepath.Join(dotfiles.RepoDir(), m.Repo)); err != nil {
+		if _, err := os.Stat(dotfiles.RepoPath(m)); err != nil {
 			continue
 		}
 		live := filepath.Join(home, m.Home)
 		target, err := os.Readlink(live)
-		if err != nil || !strings.HasPrefix(target, dotfiles.RepoDir()) {
+		if err != nil || !strings.HasPrefix(target, dotfiles.RepoDirFor(m)) {
 			broken = append(broken, "~/"+m.Home)
 			continue
 		}

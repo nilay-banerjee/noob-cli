@@ -11,8 +11,9 @@ import (
 )
 
 type Mapping struct {
-	Repo string
-	Home string
+	Repo    string
+	Home    string
+	Private bool
 }
 
 var Mappings = []Mapping{
@@ -26,6 +27,13 @@ var Mappings = []Mapping{
 	{Repo: "ghostty/config", Home: "Library/Application Support/com.mitchellh.ghostty/config"},
 	{Repo: "config/lazygit", Home: ".config/lazygit"},
 	{Repo: "config/lazygit/config.yml", Home: "Library/Application Support/lazygit/config.yml"},
+	{Repo: "claude/CLAUDE.md", Home: ".claude/CLAUDE.md", Private: true},
+	{Repo: "claude/settings.json", Home: ".claude/settings.json", Private: true},
+	{Repo: "claude/keybindings.json", Home: ".claude/keybindings.json", Private: true},
+	{Repo: "claude/statusline-command.sh", Home: ".claude/statusline-command.sh", Private: true},
+	{Repo: "claude/hooks", Home: ".claude/hooks", Private: true},
+	{Repo: "claude/bin", Home: ".claude/bin", Private: true},
+	{Repo: "claude/commands", Home: ".claude/commands", Private: true},
 }
 
 func RepoDir() string {
@@ -33,20 +41,32 @@ func RepoDir() string {
 	return filepath.Join(home, "dotfiles")
 }
 
+func PrivateRepoDir() string {
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, "dotfiles-private")
+}
+
+func RepoDirFor(l Mapping) string {
+	if l.Private {
+		return PrivateRepoDir()
+	}
+	return RepoDir()
+}
+
 func homePath(l Mapping) string {
 	home, _ := os.UserHomeDir()
 	return filepath.Join(home, l.Home)
 }
 
-func repoPath(l Mapping) string {
-	return filepath.Join(RepoDir(), l.Repo)
+func RepoPath(l Mapping) string {
+	return filepath.Join(RepoDirFor(l), l.Repo)
 }
 
 func macOnly(l Mapping) bool {
 	return strings.HasPrefix(l.Home, "Library/")
 }
 
-func pointsIntoRepo(path string) bool {
+func pointsIntoRepo(path, repoDir string) bool {
 	target, err := os.Readlink(path)
 	if err != nil {
 		return false
@@ -54,7 +74,7 @@ func pointsIntoRepo(path string) bool {
 	if !filepath.IsAbs(target) {
 		target = filepath.Join(filepath.Dir(path), target)
 	}
-	rel, err := filepath.Rel(RepoDir(), target)
+	rel, err := filepath.Rel(repoDir, target)
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, "../")
 }
 
@@ -69,7 +89,7 @@ func git(args ...string) error {
 func Harvest(dryRun bool) error {
 	for _, l := range Mappings {
 		src := homePath(l)
-		dst := repoPath(l)
+		dst := RepoPath(l)
 		info, err := os.Lstat(src)
 		if os.IsNotExist(err) {
 			continue
@@ -78,7 +98,7 @@ func Harvest(dryRun bool) error {
 			return err
 		}
 		if info.Mode()&os.ModeSymlink != 0 {
-			if pointsIntoRepo(src) {
+			if pointsIntoRepo(src, RepoDirFor(l)) {
 				fmt.Printf("  already linked: ~/%s\n", l.Home)
 			} else {
 				fmt.Printf("  skipping ~/%s: symlink to somewhere else\n", l.Home)
@@ -90,7 +110,7 @@ func Harvest(dryRun bool) error {
 			continue
 		}
 		if dryRun {
-			fmt.Printf("[dry-run] move ~/%s -> ~/dotfiles/%s and symlink back\n", l.Home, l.Repo)
+			fmt.Printf("[dry-run] move ~/%s -> %s and symlink back\n", l.Home, dst)
 			continue
 		}
 		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
@@ -102,7 +122,7 @@ func Harvest(dryRun bool) error {
 		if err := os.Symlink(dst, src); err != nil {
 			return err
 		}
-		fmt.Printf("  harvested ~/%s -> ~/dotfiles/%s\n", l.Home, l.Repo)
+		fmt.Printf("  harvested ~/%s -> %s\n", l.Home, dst)
 	}
 	if dryRun {
 		return nil
@@ -144,18 +164,18 @@ func Link(repoURL string, dryRun bool) error {
 		if macOnly(l) && runtime.GOOS != "darwin" {
 			continue
 		}
-		src := repoPath(l)
+		src := RepoPath(l)
 		dst := homePath(l)
 		if _, err := os.Stat(src); os.IsNotExist(err) {
 			continue
 		}
 		if info, err := os.Lstat(dst); err == nil {
-			if info.Mode()&os.ModeSymlink != 0 && pointsIntoRepo(dst) {
+			if info.Mode()&os.ModeSymlink != 0 && pointsIntoRepo(dst, RepoDirFor(l)) {
 				fmt.Printf("  already linked: ~/%s\n", l.Home)
 				continue
 			}
 			if dryRun {
-				fmt.Printf("[dry-run] back up ~/%s, then symlink ~/dotfiles/%s\n", l.Home, l.Repo)
+				fmt.Printf("[dry-run] back up ~/%s, then symlink %s\n", l.Home, src)
 				continue
 			}
 			if err := os.MkdirAll(backupDir, 0o755); err != nil {
@@ -167,7 +187,7 @@ func Link(repoURL string, dryRun bool) error {
 			}
 			fmt.Printf("  backed up ~/%s -> %s\n", l.Home, backup)
 		} else if dryRun {
-			fmt.Printf("[dry-run] symlink ~/%s -> ~/dotfiles/%s\n", l.Home, l.Repo)
+			fmt.Printf("[dry-run] symlink ~/%s -> %s\n", l.Home, src)
 			continue
 		}
 		if dryRun {
@@ -179,7 +199,7 @@ func Link(repoURL string, dryRun bool) error {
 		if err := os.Symlink(src, dst); err != nil {
 			return err
 		}
-		fmt.Printf("  linked ~/%s -> ~/dotfiles/%s\n", l.Home, l.Repo)
+		fmt.Printf("  linked ~/%s -> %s\n", l.Home, src)
 	}
 	return nil
 }
