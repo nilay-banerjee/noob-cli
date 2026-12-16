@@ -18,9 +18,18 @@ shows what changed.
 | `~/Library/Application Support/com.mitchellh.ghostty/config` | `~/dotfiles/ghostty/config` (macOS) |
 | `~/.config/lazygit` | `~/dotfiles/config/lazygit` |
 | `~/Library/Application Support/lazygit/config.yml` | `~/dotfiles/config/lazygit/config.yml` (macOS reads this path) |
+| `~/.claude/CLAUDE.md`, `settings.json`, `keybindings.json`, `statusline-command.sh` | `~/dotfiles-private/claude/…` |
+| `~/.claude/hooks`, `~/.claude/bin`, `~/.claude/commands` | `~/dotfiles-private/claude/…` |
 
 Paths that don't exist on a machine are skipped. Adding a config means adding one
-entry to `Links` in `internal/dotfiles/dotfiles.go`.
+entry to `Mappings` in `internal/dotfiles/dotfiles.go`.
+
+## Private configs
+
+Entries marked `Private: true` live in a second repo, `~/dotfiles-private`, which
+stays private because it holds the Claude Code config. noob-cli never clones it:
+clone it yourself (it needs GitHub auth), then run `noob-cli dotfiles link`. Until
+it exists, those entries are skipped.
 
 ## First time (the machine that has your configs)
 
